@@ -26,7 +26,7 @@ public sealed class CourtHubDbContext(DbContextOptions<CourtHubDbContext> option
         {
             b.HasKey(x => x.Id);
             b.Property(x => x.Name).HasMaxLength(150).IsRequired();
-            b.HasOne(x => x.Club).WithMany(x => x.Courts).HasForeignKey(x => x.ClubId);
+            b.HasOne(x => x.Club).WithMany(x => x.Courts).HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(x => new { x.ClubId, x.Name }).IsUnique();
             // Tenant consistency for booking is enforced by the composite FK below.
             b.HasAlternateKey(x => new { x.ClubId, x.Id });
@@ -43,17 +43,21 @@ public sealed class CourtHubDbContext(DbContextOptions<CourtHubDbContext> option
         modelBuilder.Entity<ClubMembership>(b =>
         {
             b.HasKey(x => new { x.ClubId, x.UserId });
-            b.HasOne(x => x.Club).WithMany().HasForeignKey(x => x.ClubId);
-            b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId);
+            b.HasOne(x => x.Club).WithMany().HasForeignKey(x => x.ClubId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             b.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
         });
 
         modelBuilder.Entity<Booking>(b =>
         {
             b.HasKey(x => x.Id);
+            b.HasOne(x => x.Club).WithMany().HasForeignKey(x => x.ClubId)
+                .OnDelete(DeleteBehavior.Restrict);
             b.HasOne(x => x.Court).WithMany().HasForeignKey(x => new { x.ClubId, x.CourtId })
-                .HasPrincipalKey(x => new { x.ClubId, x.Id });
-            b.HasOne(x => x.Player).WithMany().HasForeignKey(x => x.PlayerId);
+                .HasPrincipalKey(x => new { x.ClubId, x.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.Player).WithMany().HasForeignKey(x => x.PlayerId)
+                .OnDelete(DeleteBehavior.Restrict);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.PriceSnapshot).HasPrecision(12, 2);
             b.Property(x => x.StartAt).HasColumnType("timestamp with time zone");
