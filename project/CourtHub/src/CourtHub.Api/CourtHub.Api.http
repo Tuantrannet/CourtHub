@@ -1,0 +1,6 @@
+@CourtHub.Api_HostAddress = http://localhost:5209
+
+GET {{CourtHub.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
