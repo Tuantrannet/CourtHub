@@ -13,6 +13,8 @@ Backend .NET 8 có entity, EF Core/Npgsql và API đọc. Đã hoàn thiện:
 
 ## Hướng dẫn chạy Local trên Windows
 
+Chạy mọi lệnh dưới đây từ **thư mục gốc repository** (nơi có `AGENTS.md`).
+
 ### 1. Khôi phục công cụ .NET CLI (dotnet-ef 8.x)
 Dự án sử dụng manifest local tool để đảm bảo phiên bản `dotnet-ef` tương thích chính xác 8.0.11:
 ```powershell
@@ -21,18 +23,21 @@ dotnet tool restore
 
 ### 2. Khởi chạy cơ sở dữ liệu PostgreSQL
 Có 2 phương án:
-- **Phương án A (Docker Compose):**
+- **Phương án A (Docker Compose, chưa kiểm chứng trên máy dev hiện tại):**
   ```powershell
-  cd project/CourtHub
-  docker compose up -d
+  docker compose -f project/CourtHub/compose.yaml up -d
   ```
-- **Phương án B (PostgreSQL cài trực tiếp trên Windows):**
-  Cài đặt PostgreSQL 16, tạo database `courthub` với tài khoản `courthub` / mật khẩu `local_dev_only` tại `127.0.0.1:5432` (hoặc điều chỉnh trong `appsettings.Development.json`).
+- **Phương án B (PostgreSQL 16 cài trực tiếp trên Windows, đã kiểm chứng):**
+  Cài PostgreSQL 16 ở cổng 5432, sau đó tạo tài khoản và database dev bằng tài khoản `postgres`:
+  ```powershell
+  winget install --id PostgreSQL.PostgreSQL.16 --exact --interactive
+  & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -U postgres -c "CREATE ROLE courthub LOGIN PASSWORD 'local_dev_only'" -c "CREATE DATABASE courthub OWNER courthub"
+  ```
 
-> **Lưu ý blocker máy dev:** Nếu máy chưa cài Docker Desktop hoặc PostgreSQL service chưa khởi chạy, cổng 5432 sẽ không kết nối được và cần cài đặt/bật service trước khi thực hiện bước tiếp theo.
+`local_dev_only` chỉ dùng cho máy local. Muốn trỏ sang database khác, đặt biến môi trường `ConnectionStrings__CourtHub`.
 
 ### 3. Áp dụng Migration vào Database
-Sau khi PostgreSQL đã sẵn sàng:
+Sau khi PostgreSQL đã sẵn sàng (chạy trước API, vì seeder cần có bảng):
 ```powershell
 dotnet tool run dotnet-ef database update --project project/CourtHub/src/CourtHub.Api/CourtHub.Api.csproj --startup-project project/CourtHub/src/CourtHub.Api/CourtHub.Api.csproj
 ```
