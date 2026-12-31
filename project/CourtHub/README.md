@@ -13,7 +13,8 @@ Backend .NET 8 có entity, EF Core/Npgsql và API đọc. Đã hoàn thiện:
 - Người dùng đã đăng nhập tạo được CLB và trở thành chủ sân của CLB đó.
 - Chủ sân thêm/sửa/ngừng/xóa sân của CLB mình; nhân viên chỉ xem. Quyền được kiểm tra ở backend theo từng CLB.
 - Chủ sân thêm và gỡ nhân viên của CLB mình.
-- Chưa có endpoint ghi booking, Angular hoặc mobile. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ. Chỉ mở API ghi khi tenant authorization và constraint chống lịch chồng nhau được kiểm chứng.
+- Web Angular: đăng ký, đăng nhập, chọn và tạo CLB, quản lý sân; nhân viên chỉ xem.
+- Chưa có endpoint ghi booking, màn hình quản lý nhân viên hoặc mobile. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ. Chỉ mở API ghi khi tenant authorization và constraint chống lịch chồng nhau được kiểm chứng.
 
 ## Hướng dẫn chạy Local trên Windows
 
@@ -102,7 +103,20 @@ Mã lỗi khi quản lý sân: `401` chưa đăng nhập, `403` không có quy�
 
 Ngoài môi trường `Development`, bắt buộc đặt biến môi trường `Jwt__SigningKey` (tối thiểu 32 byte), nếu thiếu API sẽ không khởi động.
 
+### 7. Chạy web Angular
+Cần Node 24 (hoặc 22.12 trở lên). Giữ API đang chạy ở cổng 5209, mở cửa sổ lệnh khác:
+```powershell
+cd project/CourtHub/web
+npm ci
+npm start
+```
+Mở http://localhost:4200. Web gọi `/api` qua proxy trong `proxy.conf.json`, nên trình duyệt thấy web và API cùng một địa chỉ.
+
+Khi thêm package, nếu npm 11.5 báo `Cannot read properties of null (reading 'edgesOut')` thì dùng `npx npm@11 install <tên-package>`.
+
 ## Chạy test
+Test web: `npm test -- --watch=false` trong `project/CourtHub/web`.
+
 Test tạo database PostgreSQL tạm từ migration thật rồi tự xóa khi xong:
 ```powershell
 dotnet test project/CourtHub/CourtHub.sln
