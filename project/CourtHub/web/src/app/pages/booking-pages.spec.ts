@@ -7,6 +7,7 @@ import { AuthService } from '../core/auth.service';
 import { Booking, BookingStatus, ClubRole, Profile } from '../core/models';
 import { addDays, toClock, todayIn } from '../core/time';
 import { BookPage } from './book';
+import { ClubBookingsPage } from './club-bookings';
 import { MyBookingsPage } from './my-bookings';
 
 const VN = 'Asia/Ho_Chi_Minh';
@@ -207,5 +208,43 @@ describe('MyBookingsPage', () => {
     await settle();
     expect(text()).toContain('Không hủy được');
     expect(text()).toContain('Đã chơi xong');
+  });
+});
+
+describe('ClubBookingsPage', () => {
+  const url = '/api/clubs/a/manage/bookings';
+
+  it('starts with today at the club and confirms a held booking', async () => {
+    open(ClubBookingsPage, 'Staff', { clubId: 'a' });
+    server.expectOne('/api/clubs').flush(clubs);
+    server.expectOne(`${url}?date=${todayIn(VN)}`).flush([
+      { booking: booking('1', 'Held', 2), playerEmail: 'khach@example.test' },
+      { booking: booking('2', 'Cancelled', 2), playerEmail: 'khac@example.test' },
+    ]);
+    await settle();
+    expect(text()).toContain('khach@example.test');
+    expect(page().querySelectorAll('.rows .actions')).toHaveLength(1);
+
+    button('Xác nhận')!.click();
+    server.expectOne(`${url}/1/confirm`).flush(booking('1', 'Confirmed', 2));
+    await settle();
+    expect(button('Xác nhận')).toBeUndefined();
+    expect(text()).toContain('khach@example.test');
+  });
+
+  it('explains an expired hold and reloads the day', async () => {
+    open(ClubBookingsPage, 'Owner', { clubId: 'a', date: '2027-02-01' });
+    const list = `${url}?date=2027-02-01`;
+    server.expectOne(list).flush([{ booking: booking('1', 'Held', 2), playerEmail: 'k@x.test' }]);
+    await settle();
+    button('Xác nhận')!.click();
+    server.expectOne(`${url}/1/confirm`).flush(null, conflict);
+    await settle();
+    server
+      .expectOne(list)
+      .flush([{ booking: booking('1', 'Expired', 2), playerEmail: 'k@x.test' }]);
+    await settle();
+    expect(text()).toContain('đã hết hạn giữ chỗ hoặc đã bị hủy');
+    expect(button('Xác nhận')).toBeUndefined();
   });
 });

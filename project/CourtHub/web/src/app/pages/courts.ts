@@ -1,11 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { Observable, Subscription, firstValueFrom } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { errorMessage } from '../core/errors';
 import { Court } from '../core/models';
+import { ClubHeader } from '../shared/club-header';
 
 const nameForm = () =>
   new FormGroup({
@@ -18,11 +18,9 @@ type NameForm = ReturnType<typeof nameForm>;
 
 @Component({
   selector: 'app-courts',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, ClubHeader],
   template: `
-    <p><a routerLink="/clubs">← Các câu lạc bộ</a></p>
-    <h1>{{ club()?.name ?? 'Câu lạc bộ' }}</h1>
-
+    <app-club-header [clubId]="clubId()" />
     @switch (state()) {
       @case ('loading') {
         <p class="empty" role="status">Đang tải danh sách sân…</p>
