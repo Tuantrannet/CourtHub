@@ -121,6 +121,9 @@ namespace CourtHub.Api.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
 
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("StartAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -131,7 +134,11 @@ namespace CourtHub.Api.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PlayerId");
+                    b.HasIndex("HoldExpiresAt")
+                        .HasFilter("\"Status\" = 'Held'");
+
+                    b.HasIndex("PlayerId", "RequestId")
+                        .IsUnique();
 
                     b.HasIndex("ClubId", "CourtId", "StartAt");
 

@@ -14,6 +14,7 @@ builder.Services.AddDbContext<CourtHubDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("CourtHub")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:CourtHub")));
 builder.AddCourtHubAuth();
+builder.Services.AddHostedService<BookingLifecycleWorker>();
 
 var app = builder.Build();
 if (app.Environment.IsDevelopment())
@@ -59,6 +60,7 @@ app.MapCourtManagementEndpoints();
 app.MapMemberManagementEndpoints();
 app.MapScheduleEndpoints();
 app.MapAvailabilityEndpoints();
+app.MapBookingEndpoints();
 
 app.Run();
 

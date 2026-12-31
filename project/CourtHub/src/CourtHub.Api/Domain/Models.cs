@@ -46,6 +46,9 @@ public sealed class Booking
     public Court Court { get; set; } = null!;
     public Guid PlayerId { get; set; }
     public AppUser Player { get; set; } = null!;
+
+    /// <summary>Client-chosen id that makes repeating a request harmless.</summary>
+    public Guid? RequestId { get; set; }
     public DateTime StartAt { get; set; }
     public DateTime EndAt { get; set; }
     public DateTime? HoldExpiresAt { get; set; }

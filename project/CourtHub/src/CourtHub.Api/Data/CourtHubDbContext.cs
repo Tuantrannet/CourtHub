@@ -95,6 +95,9 @@ public sealed class CourtHubDbContext(DbContextOptions<CourtHubDbContext> option
             b.Property(x => x.HoldExpiresAt).HasColumnType("timestamp with time zone");
             b.ToTable(t => t.HasCheckConstraint("CK_Booking_Time", "\"StartAt\" < \"EndAt\""));
             b.HasIndex(x => new { x.ClubId, x.CourtId, x.StartAt });
+            b.HasIndex(x => new { x.PlayerId, x.RequestId }).IsUnique();
+            // Keeps the background worker cheap: only current holds are in this index.
+            b.HasIndex(x => x.HoldExpiresAt).HasFilter("\"Status\" = 'Held'");
             // EF cannot model exclusion constraints, so BookingOverlapConstraint is created with SQL in the
             // PreventOverlappingBookings migration. It is what makes double booking impossible.
         });
