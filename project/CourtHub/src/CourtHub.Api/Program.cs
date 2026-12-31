@@ -1,4 +1,5 @@
 using CourtHub.Api.Auth;
+using CourtHub.Api.Bookings;
 using CourtHub.Api.Clubs;
 using CourtHub.Api.Courts;
 using CourtHub.Api.Data;
@@ -29,8 +30,6 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// No booking write endpoints are exposed before tenant authorization and the
-// database-level booking overlap constraint are implemented and verified.
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 
 app.MapGet("/health/ready", async (CourtHubDbContext db, CancellationToken ct) =>
@@ -59,6 +58,7 @@ app.MapClubEndpoints();
 app.MapCourtManagementEndpoints();
 app.MapMemberManagementEndpoints();
 app.MapScheduleEndpoints();
+app.MapAvailabilityEndpoints();
 
 app.Run();
 
