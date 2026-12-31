@@ -292,6 +292,20 @@ public sealed class BookingTests(ApiFixture api) : IClassFixture<ApiFixture>
         Assert.Equal(60_000m, courts[0].Slots[^1].Price);
     }
 
+    [Fact]
+    public async Task Last_day_offers_only_times_that_can_be_booked()
+    {
+        var club = await NewClubAsync();
+        var limit = DateTime.UtcNow.AddDays(BookingRules.MaxDaysAhead);
+        var lastDay = DateOnly.FromDateTime(limit + VietnamOffset);
+        var day = await api.CreateClient().GetFromJsonAsync<AvailabilityDto>($"/api/clubs/{club.Id}/availability?date={lastDay:yyyy-MM-dd}");
+
+        // Ignore a slot that crosses the limit while the test runs.
+        var slots = day!.Courts[0].Slots.Where(s => (s.StartAt - limit).Duration() > TimeSpan.FromMinutes(1)).ToList();
+        Assert.NotEmpty(slots);
+        Assert.All(slots, s => Assert.Equal(s.StartAt < limit, s.IsFree));
+    }
+
     [Theory]
     [InlineData("2020-01-01", HttpStatusCode.BadRequest)]
     [InlineData("2099-01-01", HttpStatusCode.BadRequest)]

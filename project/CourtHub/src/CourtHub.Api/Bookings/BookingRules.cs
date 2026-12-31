@@ -16,11 +16,13 @@ public static class BookingRules
     public static readonly TimeSpan HoldDuration = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan PlayerCancelNotice = TimeSpan.FromHours(2);
 
+    public static DateTime LatestStart(DateTime nowUtc) => nowUtc.AddDays(MaxDaysAhead);
+
     /// <summary>Returns the reason a request breaks the general rules, or null when it is fine.</summary>
     public static string? FindProblem(DateTime startUtc, DateTime endUtc, DateTime nowUtc)
     {
         if (startUtc <= nowUtc) return "The start time must be in the future.";
-        if (startUtc > nowUtc.AddDays(MaxDaysAhead)) return $"Bookings open {MaxDaysAhead} days ahead.";
+        if (startUtc > LatestStart(nowUtc)) return $"Bookings open {MaxDaysAhead} days ahead.";
         var minutes = (endUtc - startUtc).TotalMinutes;
         if (minutes is < MinMinutes or > MaxMinutes || minutes % StepMinutes != 0)
             return $"A booking lasts {MinMinutes} to {MaxMinutes} minutes in steps of {StepMinutes}.";

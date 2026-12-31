@@ -51,11 +51,12 @@ public static class AvailabilityEndpoints
             .ToListAsync(ct);
 
         var slots = SlotsOf(zone, date, hours);
+        var latestStart = BookingRules.LatestStart(now); // falls in the middle of the last day
         return Results.Ok(new AvailabilityDto(date, club.TimeZoneId, courts.Select(court => new CourtSlotsDto(
             court.Id, court.Name,
             slots.Select(s => s with
             {
-                IsFree = s.StartAt > now
+                IsFree = s.StartAt > now && s.StartAt <= latestStart
                     && !taken.Any(t => t.CourtId == court.Id && t.StartAt < s.EndAt && t.EndAt > s.StartAt)
             }).ToList())).ToList()));
     }
