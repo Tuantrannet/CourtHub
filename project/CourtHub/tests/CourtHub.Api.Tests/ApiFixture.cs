@@ -1,7 +1,9 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using CourtHub.Api.Auth;
+using CourtHub.Api.Clubs;
 using CourtHub.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -12,6 +14,8 @@ using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
 namespace CourtHub.Api.Tests;
+
+public sealed record Person(HttpClient Client, Guid UserId, string Email);
 
 /// <summary>
 /// Hosts the API on a throwaway PostgreSQL database built from the real migrations.
@@ -64,6 +68,22 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         var login = await client.PostAsJsonAsync("/api/auth/login", credentials);
         login.EnsureSuccessStatusCode();
         return (await login.Content.ReadFromJsonAsync<TokenResponse>())!;
+    }
+
+    public async Task<Person> SignInAsync()
+    {
+        var email = NewEmail();
+        var client = CreateClient((await RegisterAndLoginAsync(email)).AccessToken);
+        var me = await client.GetFromJsonAsync<JsonElement>("/api/me");
+        return new Person(client, me.GetProperty("id").GetGuid(), email);
+    }
+
+    public static async Task<Guid> CreateClubAsync(Person owner)
+    {
+        var response = await owner.Client.PostAsJsonAsync("/api/clubs",
+            new CreateClubRequest("CLB Thử", $"clb-{Guid.NewGuid():N}", "Asia/Ho_Chi_Minh"));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
     }
 
     /// <summary>Builds an access token directly, for cases the login endpoint would never produce.</summary>

@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CourtHub.Api.Auth;
-using CourtHub.Api.Clubs;
 using CourtHub.Api.Courts;
 using CourtHub.Api.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -14,26 +13,10 @@ namespace CourtHub.Api.Tests;
 
 public sealed class CourtManagementTests(ApiFixture api) : IClassFixture<ApiFixture>
 {
-    private sealed record Person(HttpClient Client, Guid UserId);
     private sealed record OwnedClub(Person Owner, Guid ClubId, CourtResponse Court);
 
     private static string Courts(Guid clubId) => $"/api/clubs/{clubId}/manage/courts";
     private static string Court(Guid clubId, Guid courtId) => $"{Courts(clubId)}/{courtId}";
-
-    private async Task<Person> SignInAsync()
-    {
-        var client = api.CreateClient((await api.RegisterAndLoginAsync()).AccessToken);
-        var me = await client.GetFromJsonAsync<JsonElement>("/api/me");
-        return new Person(client, me.GetProperty("id").GetGuid());
-    }
-
-    private static async Task<Guid> CreateClubAsync(Person owner)
-    {
-        var response = await owner.Client.PostAsJsonAsync("/api/clubs",
-            new CreateClubRequest("CLB Thử", $"clb-{Guid.NewGuid():N}", "Asia/Ho_Chi_Minh"));
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-    }
 
     private static async Task<CourtResponse> CreateCourtAsync(Person owner, Guid clubId, string name)
     {
@@ -44,8 +27,8 @@ public sealed class CourtManagementTests(ApiFixture api) : IClassFixture<ApiFixt
 
     private async Task<OwnedClub> NewClubAsync()
     {
-        var owner = await SignInAsync();
-        var clubId = await CreateClubAsync(owner);
+        var owner = await api.SignInAsync();
+        var clubId = await ApiFixture.CreateClubAsync(owner);
         return new OwnedClub(owner, clubId, await CreateCourtAsync(owner, clubId, "Sân 1"));
     }
 
@@ -134,7 +117,7 @@ public sealed class CourtManagementTests(ApiFixture api) : IClassFixture<ApiFixt
     public async Task Staff_can_read_but_not_change_courts()
     {
         var club = await NewClubAsync();
-        var staff = await SignInAsync();
+        var staff = await api.SignInAsync();
         await AddStaffAsync(club.ClubId, staff.UserId);
 
         Assert.All(await TryReadsAsync(staff.Client, club.ClubId, club.Court.Id),
@@ -161,7 +144,7 @@ public sealed class CourtManagementTests(ApiFixture api) : IClassFixture<ApiFixt
     public async Task Removing_a_membership_takes_effect_on_the_existing_token()
     {
         var club = await NewClubAsync();
-        var staff = await SignInAsync();
+        var staff = await api.SignInAsync();
         await AddStaffAsync(club.ClubId, staff.UserId);
         Assert.Equal(HttpStatusCode.OK, (await staff.Client.GetAsync(Courts(club.ClubId))).StatusCode);
 
