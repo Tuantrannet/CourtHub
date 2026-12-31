@@ -12,6 +12,7 @@ Xây SaaS đặt sân cầu lông cho nhiều câu lạc bộ (CLB). Chủ sân 
 - PostgreSQL là database chính; migration quản lý trong git. Chống đặt trùng tại database, không chỉ kiểm tra Any() rồi SaveChanges().
 - Angular/TypeScript cho web quản trị; Kotlin cho Android. iOS là mốc riêng: phải build/run app iOS trên macOS/Xcode, có thể dùng KMP chia sẻ logic.
 - Bắt đầu modular monolith với Identity/Tenancy, Catalog, Booking, Notification. Chỉ tách service sau khi luồng booking đúng và có lý do vận hành.
+- Deploy bằng Docker: API và web Angular đóng gói thành image, cùng một image chạy ở local, staging và production; cấu hình và secret truyền qua biến môi trường, không nằm trong image.
 - Chọn một cloud trước, ưu tiên Azure vì nền tảng .NET; AWS học sau. AI được hỗ trợ code nhưng người làm phải đọc diff, giải thích, tự sửa lỗi/đổi yêu cầu. Không commit secret hoặc dữ liệu thật.
 - Sau mỗi chức năng độc lập đã hoàn thiện và kiểm chứng, review diff rồi tạo một commit riêng với thông điệp mô tả chức năng đó; không chờ hoàn thành cả module lớn hoặc gộp nhiều chức năng đã xong vào một commit. Push từng commit lên nhánh `main` của `https://github.com/Tuantrannet/CourtHub.git` để thể hiện tiến độ liên tục. Trước mỗi lần push, nêu repository/nhánh đích, nội dung commit và kết quả kiểm tra, rồi hỏi và chờ người dùng phê duyệt. Repository chứa toàn bộ workspace (`AGENTS.md`, `plan/`, `project/CourtHub/`); không commit phần đang dở như thể đã hoàn thành.
 
@@ -50,7 +51,7 @@ Luồng đặt sân: xác thực → kiểm tra sân/CLB/quyền → tính giá 
 | 1 SaaS/catalog | Auth, membership, CLB/sân, Angular | Test user A không đọc/sửa dữ liệu CLB B; CRUD web. |
 | 2 Booking | Availability, hold/confirm/cancel/expire, giá | Test đồng thời, timezone, HTTP 409. |
 | 3 Android | Kotlin tìm/đặt/hủy sân | Demo emulator/thiết bị, lỗi mạng/token hết hạn. |
-| 4 Cloud | CI/CD, HTTPS, secret/log/backup trên một cloud | URL demo, rollback, restore thử, chi phí. |
+| 4 Docker + Cloud | Docker image cho API/web, CI/CD, HTTPS, secret/log/backup trên một cloud | URL demo, rollback, restore thử, chi phí. |
 | 5 Microservices | Notification service + outbox + queue | Booking vẫn đúng khi notification dừng; retry không gửi trùng. |
 | 6 Mở rộng | Gói giả lập, KMP/iOS nếu có Mac, AI nếu đủ dữ liệu | Bài tự kiểm chứng riêng. |
 

@@ -65,10 +65,14 @@ Một database PostgreSQL dùng chung cho các CLB ở MVP; mọi bảng dữ li
 
 **Gate M3:** player đặt/hủy từ Android; web staff thấy cùng booking; lỗi mạng và booking 409 hiển thị dễ hiểu. Lúc này chỉ ghi **Android Kotlin** trong CV.
 
-### M4 — Deploy lên một cloud
+### M4 — Docker và deploy lên một cloud
 
-- M4.1 Chọn Azure trước: container API, PostgreSQL managed hoặc phương án đã định giá, static Angular, object storage cho ảnh; secrets, HTTPS, domain, log/metrics. Nếu chọn AWS thì lập mapping dịch vụ tương ứng và cập nhật ADR; không triển khai hai cloud cùng lúc.
-- M4.2 Pipeline build/test/image/push/deploy, migration có quy trình rõ, không tự động phá DB; staging tối thiểu. Health checks và rollback một bản lỗi.
+- M4.0 Đóng gói Docker, chạy trọn bộ ở local trước khi lên cloud:
+  - Dockerfile multi-stage cho API (build bằng SDK, chạy bằng ASP.NET runtime, user không phải root) và cho Angular (build bằng Node, phục vụ file tĩnh); có `.dockerignore`.
+  - Compose chạy PostgreSQL + API + web, có health check và thứ tự khởi động. Migration là bước riêng, không tự chạy khi API khởi động.
+  - Kiểm chứng: máy chỉ có Docker vẫn chạy được trọn luồng đặt sân; image không chứa secret; xóa và tạo lại container API không mất dữ liệu.
+- M4.1 Chọn Azure trước: container registry và dịch vụ chạy container cho API (dùng image ở M4.0), PostgreSQL managed hoặc phương án đã định giá, static Angular, object storage cho ảnh; secrets, HTTPS, domain, log/metrics. Nếu chọn AWS thì lập mapping dịch vụ tương ứng và cập nhật ADR; không triển khai hai cloud cùng lúc.
+- M4.2 Pipeline build/test/image/push/deploy, image gắn tag theo commit để rollback được, migration có quy trình rõ, không tự động phá DB; staging tối thiểu. Health checks và rollback một bản lỗi.
 - M4.3 Backup/restore vào môi trường thử, kiểm tra database không public nếu không cần, quyền tối thiểu, đặt cảnh báo chi phí/budget và tắt tài nguyên thử khi không dùng.
 - M4.4 README sơ đồ đường đi request, biến cấu hình, quy trình khôi phục và chi phí ước tính.
 
