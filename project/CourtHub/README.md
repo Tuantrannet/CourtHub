@@ -9,7 +9,8 @@ Backend .NET 8 có entity, EF Core/Npgsql và API đọc. Đã hoàn thiện:
 - Rà soát schema, cấu hình khóa ngoại `DeleteBehavior` (Restrict cho các thực thể bảo vệ dữ liệu nghiệp vụ, Cascade cho quan hệ phụ thuộc dọn dẹp) và alternate key bảo đảm tenant isolation giữa `Court` và `Booking`.
 - Đã tạo migration `Initial` (`Migrations/20261024042825_Initial.cs`).
 - Bộ seeder dev `DevDataSeeder` idempotent, transactional (tạo 2 CLB mẫu: "CLB Cầu Lông Ba Đình", "CLB Cầu Lông Cầu Giấy" cùng các sân) khi chạy ở môi trường `Development`.
-- Chưa có auth, endpoint ghi booking, Angular hoặc mobile. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ. Chỉ mở API ghi khi tenant authorization và constraint chống lịch chồng nhau được kiểm chứng.
+- Đăng ký, đăng nhập, refresh token và đăng xuất bằng ASP.NET Core Identity + JWT (xem `plan/adr/ADR-001-xac-thuc.md`).
+- Chưa có quản lý sân theo quyền, endpoint ghi booking, Angular hoặc mobile. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ. Chỉ mở API ghi khi tenant authorization và constraint chống lịch chồng nhau được kiểm chứng.
 
 ## Hướng dẫn chạy Local trên Windows
 
@@ -31,10 +32,10 @@ Có 2 phương án:
   Cài PostgreSQL 16 ở cổng 5432, sau đó tạo tài khoản và database dev bằng tài khoản `postgres`:
   ```powershell
   winget install --id PostgreSQL.PostgreSQL.16 --exact --interactive
-  & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -U postgres -c "CREATE ROLE courthub LOGIN PASSWORD 'local_dev_only'" -c "CREATE DATABASE courthub OWNER courthub"
+  & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h localhost -U postgres -c "CREATE ROLE courthub LOGIN CREATEDB PASSWORD 'local_dev_only'" -c "CREATE DATABASE courthub OWNER courthub"
   ```
 
-`local_dev_only` chỉ dùng cho máy local. Muốn trỏ sang database khác, đặt biến môi trường `ConnectionStrings__CourtHub`.
+Quyền `CREATEDB` chỉ để chạy test ở máy dev. `local_dev_only` chỉ dùng cho máy local. Muốn trỏ sang database khác, đặt biến môi trường `ConnectionStrings__CourtHub`.
 
 ### 3. Áp dụng Migration vào Database
 Sau khi PostgreSQL đã sẵn sàng (chạy trước API, vì seeder cần có bảng):
@@ -67,3 +68,28 @@ Khi chạy với profile `Development`, `DevDataSeeder` sẽ tự động kiểm
   ```powershell
   curl http://localhost:5209/api/clubs/11111111-1111-1111-1111-111111111111/courts
   ```
+
+### 6. Đăng ký và đăng nhập
+```powershell
+$body = @{ email = "ban@example.test"; password = "mat-khau-dai-hon-10" } | ConvertTo-Json
+Invoke-RestMethod http://localhost:5209/api/auth/register -Method Post -ContentType application/json -Body $body
+$token = Invoke-RestMethod http://localhost:5209/api/auth/login -Method Post -ContentType application/json -Body $body
+Invoke-RestMethod http://localhost:5209/api/me -Headers @{ Authorization = "Bearer $($token.accessToken)" }
+```
+
+| Endpoint | Tác dụng |
+| --- | --- |
+| `POST /api/auth/register` | Tạo tài khoản, mật khẩu từ 10 ký tự |
+| `POST /api/auth/login` | Trả access token (15 phút) và refresh token (14 ngày) |
+| `POST /api/auth/refresh` | Đổi refresh token lấy cặp token mới; mỗi token chỉ dùng một lần |
+| `POST /api/auth/logout` | Thu hồi refresh token của lần đăng nhập đó |
+| `GET /api/me` | Thông tin người dùng và các CLB họ quản lý |
+
+Ngoài môi trường `Development`, bắt buộc đặt biến môi trường `Jwt__SigningKey` (tối thiểu 32 byte), nếu thiếu API sẽ không khởi động.
+
+## Chạy test
+Test tạo database PostgreSQL tạm từ migration thật rồi tự xóa khi xong:
+```powershell
+dotnet test project/CourtHub/CourtHub.sln
+```
+Dùng server khác thì đặt `COURTHUB_TEST_CONNECTION`; tài khoản cần quyền tạo database.

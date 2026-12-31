@@ -1,18 +1,27 @@
 using CourtHub.Api.Domain;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace CourtHub.Api.Data;
 
-public sealed class CourtHubDbContext(DbContextOptions<CourtHubDbContext> options) : DbContext(options)
+// IdentityUserContext rather than IdentityDbContext: roles belong to a club membership, not to the user.
+public sealed class CourtHubDbContext(DbContextOptions<CourtHubDbContext> options)
+    : IdentityUserContext<AppUser, Guid>(options)
 {
+    public const string UserEmailIndex = "IX_Users_NormalizedEmail";
+    public const string UserNameIndex = "IX_Users_NormalizedUserName";
+
     public DbSet<Club> Clubs => Set<Club>();
     public DbSet<Court> Courts => Set<Court>();
-    public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<ClubMembership> ClubMemberships => Set<ClubMembership>();
     public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
         modelBuilder.Entity<Club>(b =>
         {
             b.HasKey(x => x.Id);
@@ -34,10 +43,27 @@ public sealed class CourtHubDbContext(DbContextOptions<CourtHubDbContext> option
 
         modelBuilder.Entity<AppUser>(b =>
         {
-            b.HasKey(x => x.Id);
+            b.ToTable("Users");
             b.Property(x => x.Email).HasMaxLength(320).IsRequired();
+            b.Property(x => x.NormalizedEmail).HasMaxLength(320).IsRequired();
+            b.Property(x => x.UserName).HasMaxLength(320).IsRequired();
+            b.Property(x => x.NormalizedUserName).HasMaxLength(320).IsRequired();
             b.Property(x => x.PasswordHash).IsRequired();
-            b.HasIndex(x => x.Email).IsUnique();
+            // Unique on the normalized value so A@x.vn and a@x.vn cannot both register.
+            b.HasIndex(x => x.NormalizedEmail).IsUnique().HasDatabaseName(UserEmailIndex);
+            b.HasIndex(x => x.NormalizedUserName).IsUnique().HasDatabaseName(UserNameIndex);
+        });
+        modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims");
+        modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("UserLogins");
+        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("UserTokens");
+
+        modelBuilder.Entity<RefreshToken>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            b.HasIndex(x => x.TokenHash).IsUnique();
+            b.HasIndex(x => x.FamilyId);
+            b.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ClubMembership>(b =>

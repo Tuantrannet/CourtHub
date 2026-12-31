@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+
 namespace CourtHub.Api.Domain;
 
 public sealed class Club
@@ -19,12 +21,8 @@ public sealed class Court
     public bool IsActive { get; set; } = true;
 }
 
-public sealed class AppUser
-{
-    public Guid Id { get; set; }
-    public required string Email { get; set; }
-    public required string PasswordHash { get; set; }
-}
+// Id, Email, PasswordHash and lockout fields come from ASP.NET Core Identity.
+public sealed class AppUser : IdentityUser<Guid>;
 
 public enum ClubRole { Owner, Staff }
 

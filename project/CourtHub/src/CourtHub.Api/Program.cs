@@ -1,3 +1,4 @@
+using CourtHub.Api.Auth;
 using CourtHub.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddDbContext<CourtHubDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("CourtHub")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:CourtHub")));
+builder.AddCourtHubAuth();
 
 var app = builder.Build();
 if (app.Environment.IsDevelopment())
@@ -21,9 +23,11 @@ if (app.Environment.IsDevelopment())
     await DevDataSeeder.SeedAsync(db, logger);
 }
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
-// No mutation endpoints are exposed before authentication, tenant authorization,
-// and the database-level booking overlap constraint are implemented.
+// No booking write endpoints are exposed before tenant authorization and the
+// database-level booking overlap constraint are implemented and verified.
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 
 app.MapGet("/health/ready", async (CourtHubDbContext db, CancellationToken ct) =>
@@ -46,5 +50,10 @@ app.MapGet("/api/clubs/{clubId:guid}/courts",
             .Select(c => new { c.Id, c.ClubId, c.Name })
             .ToListAsync(ct));
 
+app.MapAuthEndpoints();
+
 app.Run();
 
+
+// Lets the integration tests host the API.
+public partial class Program;
