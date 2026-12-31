@@ -1,6 +1,6 @@
 # Nhật ký tiến độ CourtHub
 
-- Mốc hiện tại: **2 — Booking**. Mốc 0 và mốc 1 đã đạt gate. Backend của mốc 2 đã xong (M2.1–M2.5, M2.7); việc kế tiếp là M2.6 (màn hình web), sau đó mới xét gate M2.
+- Mốc 0, 1 và 2 đã đạt gate về phần chạy được. Riêng yêu cầu "giải thích được vì sao kiểm tra `Any()` gây race" của gate M2 là phần người học tự trả lời ở `02-TU-KIEM-CHUNG.md`. Việc kế tiếp là **mốc 3 — Android Kotlin**.
 - Đã thiết lập baseline Git cho toàn bộ workspace; cài đặt dotnet-ef 8.0.11 qua local tool manifest.
 - Đã rà soát entity, thiết lập rõ ràng DeleteBehavior (Restrict cho các thực thể chứa dữ liệu kinh doanh/lịch sử, Cascade dọn dẹp quan hệ thành viên khi xóa CLB), bảo đảm composite FK Court(ClubId, Id) <-> Booking(ClubId, CourtId) phục vụ tenant isolation.
 - Đã tạo migration `Initial` thành công bằng `dotnet tool run dotnet-ef`.
@@ -18,14 +18,15 @@
 - M2.3: API lịch trống công khai, không lộ người đặt; chỉ là gợi ý, không phải khóa.
 - M2.4: exclusion constraint `EX_Bookings_NoOverlap` (GiST, `btree_gist`) cho đơn Held/Confirmed cùng sân.
 - M2.5: giữ chỗ, xác nhận, hủy; `requestId` để gửi lại an toàn; worker 30 giây một lần cho hết hạn đơn giữ chỗ và hoàn tất đơn đã chơi.
-- Có 17 unit test web và 126 test backend, phần lớn chạy trên PostgreSQL thật; mỗi lớp test tự tạo database từ migration rồi xóa.
-- Chưa có: màn hình web cho lịch/giá, đặt sân, đơn của CLB và quản lý nhân viên (API đã có), Android, xác minh email, quên mật khẩu, giới hạn tần suất theo IP. Phương án Docker Compose chưa được thử.
+- M2.6: web có tìm giờ trống, giữ chỗ, đơn của tôi, đơn của CLB theo ngày, giờ mở cửa và giá.
+- Có 39 unit test web và 128 test backend, phần lớn chạy trên PostgreSQL thật; mỗi lớp test tự tạo database từ migration rồi xóa.
+- Chưa có: màn hình web quản lý nhân viên (API đã có), Android, xác minh email, quên mật khẩu, giới hạn tần suất theo IP. Phương án Docker Compose chưa được thử.
 
 ## Tiếp theo
 
-1. M2.6 cho người chơi: xem lịch trống theo ngày, đặt sân, xem và hủy đơn của mình.
-2. M2.6 cho CLB: sửa giờ mở cửa và giá, xem đơn theo ngày, xác nhận/hủy.
-3. Gate M2: hai trình duyệt đặt cùng lúc, một đơn được nhận, đơn kia nhận 409.
+1. Người học tự trả lời các câu về booking trong `02-TU-KIEM-CHUNG.md` trước khi sang mốc 3.
+2. M3: ứng dụng Android Kotlin dùng lại API hiện có.
+3. Việc nhỏ có thể chen vào: màn hình web quản lý nhân viên.
 
 | Ngày | Lát cắt | Kiểm tra | Rủi ro/việc còn lại |
 | --- | --- | --- | --- |
@@ -39,3 +40,5 @@
 | 2027-01-01 | M1.3, M1.5: quản lý nhân viên | `dotnet test`: 49/49 đạt. Chủ CLB A không xem, thêm hay gỡ được thành viên CLB B; gửi `role=Owner` hoặc `clubId` khác trong body không có tác dụng; 5 lần thêm đồng thời chỉ tạo một membership. Phá thử 3 kiểu trên bản sao (cho nhân viên quản lý thành viên, bỏ lọc CLB khi gỡ, cho gỡ chủ sân) đều bị test phát hiện. | Thêm nhân viên chưa cần người đó đồng ý. Chưa chuyển được quyền chủ sân cho người khác. |
 | 2027-01-01 | M1.4 và gate M1: web Angular | `dotnet test` 53/53; `npm test` 17/17; `ng build` đạt. Chạy Edge thật với API và PostgreSQL thật: hai chủ sân dùng chung một bản web, mỗi người quản lý sân mình; chủ B mở CLB A thì nhận 403 và không thấy dữ liệu; tải lại trang và mở 3 tab cùng lúc vẫn giữ đăng nhập; token hỏng được gia hạn ngầm. Bỏ khóa giữa các tab thì bước 3 tab hỏng đúng như dự đoán. | Kịch bản trình duyệt chưa nằm trong repo. Angular 22 cần Node 24.15 nên dùng bản 21 LTS. Chưa có màn hình quản lý nhân viên. |
 | 2027-01-01 | M2.1–M2.5, M2.7: backend đặt sân | `dotnet test` 126/126. 20 yêu cầu đồng thời qua API, lặp 3 vòng: mỗi vòng một đơn 201 và 19 đơn 409. Thay constraint bằng kiểm tra `Any()` trên bản sao thì chính test này hỏng: nhiều yêu cầu cùng thấy "còn trống" trước khi có đơn nào được ghi. Phá thử thêm 3 kiểu (bỏ kiểm tra người đặt khi hủy, dùng khoảng `[]`, không giải phóng đơn quá hạn) đều bị test phát hiện. Chạy API thật trên database tạm: hai người đặt cùng lúc nhận 201 và 409, nhân viên xác nhận, hủy xong người kia đặt lại được. `EXPLAIN ANALYZE` với 200.000 đơn: truy vấn lịch trống dùng index `ClubId, CourtId, StartAt`; thêm cận dưới cho `StartAt` thì số dòng đọc từ index giảm từ 2.392 xuống 224, thời gian từ 3,4 ms xuống 0,6 ms. Đã áp 3 migration mới vào DB dev. | Gate M2 chưa đạt vì chưa có màn hình web. Chưa giới hạn số đơn giữ chỗ của một người. Chưa lưu ai xác nhận/hủy. Ngừng sân hoặc đổi giờ mở cửa không tự hủy đơn sắp tới. Mỗi lần trùng giờ, EF ghi một dòng `fail` vào log dù API đã xử lý thành 409. Hai yêu cầu cùng lúc có thể gây deadlock; API thử lại tối đa 3 lần. |
+| 2027-01-01 | Sửa lỗi đặt sân (sau lần push M2 backend) | **Lỗi 1:** chạy lại test nhiều lần thì `Repeating_a_request_id…` thỉnh thoảng hỏng. Nguyên nhân: các lệnh ghi chồng giờ deadlock liên tiếp quá 3 lần thử, API trả 500 sau tới 14 giây; dữ liệu không bị trùng. Sửa: khóa dòng của sân trong transaction khi đặt, xác nhận, hủy ([ADR-002](adr/ADR-002-dat-san.md)). Với cùng 3 test tranh chấp: code cũ hỏng 3/3 lượt (6–30 deadlock mỗi lượt), code mới đạt 5/5 lượt, không có deadlock. **Lỗi 2:** ở ngày thứ 30, lịch trống báo còn trống cho giờ mà API từ chối; đã sửa và có test. `dotnet test` 128/128. | Kết quả 126/126 ở dòng trên là một lần chạy may mắn: test tranh chấp cần chạy lặp lại nhiều lần mới đáng tin. Chạy 4 bộ test song song vượt 100 kết nối của PostgreSQL. |
+| 2027-01-01 | M2.6 và gate M2: web đặt sân | `npm test` 39/39; `ng build` đạt. Chạy ba tiến trình Edge thật với API và PostgreSQL thật: hai người chơi bấm giữ chỗ cùng lúc, 3 vòng, vòng nào cũng đúng một 201 và một 409; người thua thấy lời giải thích và lịch được tải lại. Chủ sân đặt giờ và giá, xác nhận, hủy; người chơi thấy kết quả và hủy đơn; người chơi mở trang đơn của CLB thì nhận 403. Xem ảnh chụp ở 390 px phát hiện lời báo trùng giờ nằm ngoài màn hình; đã chuyển vào ngay chỗ bấm. | Kịch bản trình duyệt chưa nằm trong repo. Trang không tự cập nhật, phải bấm "Cập nhật". Rời trang giờ mở cửa khi chưa lưu thì mất thay đổi. Chưa có màn hình quản lý nhân viên. |

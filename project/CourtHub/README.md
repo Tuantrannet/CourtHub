@@ -15,7 +15,8 @@ Backend .NET 8 có entity, EF Core/Npgsql và API đọc. Đã hoàn thiện:
 - Chủ sân thêm và gỡ nhân viên của CLB mình.
 - Web Angular: đăng ký, đăng nhập, chọn và tạo CLB, quản lý sân; nhân viên chỉ xem.
 - API đặt sân: giờ mở cửa và bảng giá theo thứ, xem lịch trống, giữ chỗ 15 phút, nhân viên xác nhận, hủy (quy tắc ở `plan/adr/ADR-002-dat-san.md`). PostgreSQL từ chối hai đơn chồng giờ bằng exclusion constraint.
-- Chưa có màn hình web cho lịch, đặt sân và quản lý nhân viên; chưa có mobile và thanh toán. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ.
+- Web đặt sân: khách xem giờ trống không cần đăng nhập, đăng nhập để giữ chỗ, xem và hủy đơn của mình. CLB xem đơn theo ngày, xác nhận, hủy; chủ sân sửa giờ mở cửa và giá.
+- Chưa có màn hình web quản lý nhân viên (API đã có); chưa có mobile và thanh toán. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ.
 
 ## Hướng dẫn chạy Local trên Windows
 
@@ -123,6 +124,14 @@ npm ci
 npm start
 ```
 Mở http://localhost:4200. Web gọi `/api` qua proxy trong `proxy.conf.json`, nên trình duyệt thấy web và API cùng một địa chỉ.
+
+| Trang | Ai dùng |
+| --- | --- |
+| `/book`, `/book/{clubId}?date=yyyy-MM-dd` | Mọi người: tìm giờ trống; cần đăng nhập khi giữ chỗ |
+| `/bookings` | Người chơi: đơn của mình |
+| `/clubs`, `/clubs/{clubId}` | Chủ sân, nhân viên: CLB và danh sách sân |
+| `/clubs/{clubId}/bookings` | Chủ sân, nhân viên: đơn theo ngày, xác nhận, hủy |
+| `/clubs/{clubId}/schedule` | Chủ sân sửa giờ mở cửa và giá; nhân viên chỉ xem |
 
 Khi thêm package, nếu npm 11.5 báo `Cannot read properties of null (reading 'edgesOut')` thì dùng `npx npm@11 install <tên-package>`.
 
