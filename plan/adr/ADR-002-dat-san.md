@@ -30,6 +30,7 @@ Trạng thái: `Held → Confirmed → Completed`; `Held → Expired`; `Held/Con
 3. **Đổi trạng thái bằng một lệnh UPDATE có điều kiện** (ví dụ chỉ xác nhận khi đơn còn Held và chưa hết hạn), không đọc rồi mới ghi.
 4. **Đơn giữ chỗ quá hạn** được background worker chuyển sang Expired. Lúc có người đặt mới, API dọn ngay đơn quá hạn của sân đó, nên không phải chờ worker.
 5. **Gửi lại an toàn**: client gửi kèm `requestId`. Gửi lại cùng `requestId` thì nhận lại đơn cũ thay vì tạo đơn mới.
+6. **Đặt, xác nhận và hủy trên cùng một sân phải xếp hàng** bằng khóa dòng `Courts` trong transaction (bổ sung 2027-01-01). Constraint vẫn là nơi bảo đảm dữ liệu đúng; khóa chỉ để tránh deadlock. Trước khi có khóa, nhiều lệnh ghi chồng giờ chờ lẫn nhau thành vòng, PostgreSQL mất khoảng 1 giây để phát hiện mỗi vòng, và có lần cả 3 lần thử đều thất bại nên API trả 500 thay vì 409.
 
 ## Lựa chọn đã loại
 

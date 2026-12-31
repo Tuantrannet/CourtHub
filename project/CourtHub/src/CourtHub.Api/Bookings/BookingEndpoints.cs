@@ -89,10 +89,15 @@ public static class BookingEndpoints
         {
             try
             {
-                // The constraint cannot know the time, so release overdue holds before relying on it.
-                await BookingLifecycle.ExpireHoldsAsync(db.Bookings.Where(b => b.CourtId == courtId), now, ct);
-                db.Bookings.Add(booking);
-                await db.SaveChangesAsync(ct);
+                await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+                {
+                    await LockCourtAsync(db.Courts.Where(c => c.Id == courtId), ct);
+                    // The constraint cannot know the time, so release overdue holds before relying on it.
+                    await BookingLifecycle.ExpireHoldsAsync(db.Bookings.Where(b => b.CourtId == courtId), now, ct);
+                    db.Bookings.Add(booking);
+                    await db.SaveChangesAsync(ct);
+                    await transaction.CommitAsync(ct);
+                }
                 return Results.Created($"/api/bookings/{booking.Id}", await LoadAsync(db, b => b.Id == booking.Id, ct));
             }
             // No availability check comes before this on purpose: only the database can decide between
@@ -103,7 +108,7 @@ public static class BookingEndpoints
                 db.ChangeTracker.Clear();
                 return await FindRepeatAsync() ?? Conflict("Someone has just booked this court for that time.");
             }
-            // Inserts that wait for each other can deadlock; the loser simply tries again.
+            // The background worker does not take the court lock, so a rare deadlock with it is still possible.
             catch (Exception ex) when (ex.IsSerializationConflict() && attempt < MaxAttempts)
             {
                 db.ChangeTracker.Clear();
@@ -151,6 +156,14 @@ public static class BookingEndpoints
     }
 
     /// <summary>
+    /// Makes changes to one court's bookings wait for each other until the transaction ends. The constraint alone
+    /// already keeps the data right, but overlapping inserts then wait for each other in a circle, and PostgreSQL
+    /// needs a second to notice each such deadlock. Updating the row to itself is how LINQ can lock it.
+    /// </summary>
+    private static Task<int> LockCourtAsync(IQueryable<Court> court, CancellationToken ct) =>
+        court.ExecuteUpdateAsync(s => s.SetProperty(c => c.IsActive, c => c.IsActive), ct);
+
+    /// <summary>
     /// Changes the status with one conditional UPDATE, so a booking that changes in the meantime is left alone.
     /// Repeating a request that already succeeded returns the booking again.
     /// </summary>
@@ -158,8 +171,16 @@ public static class BookingEndpoints
         CourtHubDbContext db, Expression<Func<Booking, bool>> visible, Expression<Func<Booking, bool>> allowed,
         BookingStatus target, string refusal, CancellationToken ct)
     {
-        var changed = await db.Bookings.Where(visible).Where(allowed)
-            .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, target), ct);
+        int changed;
+        await using (var transaction = await db.Database.BeginTransactionAsync(ct))
+        {
+            // PostgreSQL checks the overlap constraint again when a booking is confirmed, so this needs the lock too.
+            var courtIds = db.Bookings.Where(visible).Select(b => b.CourtId);
+            await LockCourtAsync(db.Courts.Where(c => courtIds.Contains(c.Id)), ct);
+            changed = await db.Bookings.Where(visible).Where(allowed)
+                .ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, target), ct);
+            await transaction.CommitAsync(ct);
+        }
         var booking = await LoadAsync(db, visible, ct);
         if (booking is null) return Results.Problem("Booking not found.", statusCode: StatusCodes.Status404NotFound);
         return changed > 0 || booking.Status == target.ToString() ? Results.Ok(booking) : Conflict(refusal);

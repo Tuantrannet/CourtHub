@@ -104,6 +104,21 @@ public sealed class BookingTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [Fact]
+    public async Task Confirming_while_others_try_to_book_the_same_time_always_works()
+    {
+        var club = await NewClubAsync();
+        var (holder, other) = (await api.SignInAsync(), await api.SignInAsync());
+
+        for (var hour = 7; hour < 19; hour++)
+        {
+            var held = await BookOkAsync(holder, club.CourtId, hour, hour + 1);
+            var rivals = Enumerable.Range(0, 6).Select(_ => BookAsync(other, club.CourtId, hour, hour + 1)).ToList();
+            await AssertStatusAsync(HttpStatusCode.OK, StaffAsync(club.Owner, club, held.Id, "confirm"));
+            Assert.All(await Task.WhenAll(rivals), r => Assert.Equal(HttpStatusCode.Conflict, r.StatusCode));
+        }
+    }
+
+    [Fact]
     public async Task Neighbouring_times_and_other_courts_stay_bookable()
     {
         var club = await NewClubAsync();
