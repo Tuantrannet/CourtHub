@@ -33,7 +33,7 @@ public static class DevDataSeeder
                         Id = ClubBaDinhId,
                         Name = "CLB Cầu Lông Ba Đình",
                         Slug = "cau-long-ba-dinh",
-                        TimeZoneId = "SE Asia Standard Time",
+                        TimeZoneId = "Asia/Ho_Chi_Minh",
                         IsActive = true,
                         Courts =
                         [
@@ -55,7 +55,7 @@ public static class DevDataSeeder
                         Id = ClubCauGiayId,
                         Name = "CLB Cầu Lông Cầu Giấy",
                         Slug = "cau-long-cau-giay",
-                        TimeZoneId = "SE Asia Standard Time",
+                        TimeZoneId = "Asia/Ho_Chi_Minh",
                         IsActive = true,
                         Courts =
                         [
