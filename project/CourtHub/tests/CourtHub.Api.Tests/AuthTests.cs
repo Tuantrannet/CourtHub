@@ -1,12 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
 using CourtHub.Api.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.JsonWebTokens;
-using Microsoft.IdentityModel.Tokens;
 
 namespace CourtHub.Api.Tests;
 
@@ -114,22 +112,11 @@ public sealed class AuthTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Profile_requires_a_valid_token()
     {
         var userId = Guid.NewGuid();
-        string Token(string key, DateTime expires) => new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
-        {
-            Issuer = "courthub",
-            Audience = "courthub-clients",
-            NotBefore = expires.AddMinutes(-15),
-            IssuedAt = expires.AddMinutes(-15),
-            Expires = expires,
-            Claims = new Dictionary<string, object> { ["sub"] = userId.ToString() },
-            SigningCredentials = new SigningCredentials(
-                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(key)), SecurityAlgorithms.HmacSha256)
-        });
-
-        var forged = Token("another-signing-key-0123456789-abcdef", DateTime.UtcNow.AddMinutes(10));
-        var expired = Token(ApiFixture.SigningKey, DateTime.UtcNow.AddMinutes(-5));
+        var forged = ApiFixture.CreateAccessToken(
+            userId, DateTime.UtcNow.AddMinutes(10), "another-signing-key-0123456789-abcdef");
+        var expired = ApiFixture.CreateAccessToken(userId, DateTime.UtcNow.AddMinutes(-5));
         // Correctly signed, but the user does not exist (any more).
-        var orphan = Token(ApiFixture.SigningKey, DateTime.UtcNow.AddMinutes(10));
+        var orphan = ApiFixture.CreateAccessToken(userId, DateTime.UtcNow.AddMinutes(10));
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/me")).StatusCode);
         foreach (var token in new[] { forged, expired, orphan })

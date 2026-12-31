@@ -1,11 +1,14 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using CourtHub.Api.Auth;
 using CourtHub.Api.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
 namespace CourtHub.Api.Tests;
@@ -62,6 +65,20 @@ public sealed class ApiFixture : WebApplicationFactory<Program>, IAsyncLifetime
         login.EnsureSuccessStatusCode();
         return (await login.Content.ReadFromJsonAsync<TokenResponse>())!;
     }
+
+    /// <summary>Builds an access token directly, for cases the login endpoint would never produce.</summary>
+    public static string CreateAccessToken(Guid userId, DateTime expires, string signingKey = SigningKey) =>
+        new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = "courthub",
+            Audience = "courthub-clients",
+            NotBefore = expires.AddMinutes(-15),
+            IssuedAt = expires.AddMinutes(-15),
+            Expires = expires,
+            Claims = new Dictionary<string, object> { ["sub"] = userId.ToString() },
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)), SecurityAlgorithms.HmacSha256)
+        });
 
     public HttpClient CreateClient(string accessToken)
     {

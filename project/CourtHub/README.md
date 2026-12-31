@@ -10,6 +10,7 @@ Backend .NET 8 có entity, EF Core/Npgsql và API đọc. Đã hoàn thiện:
 - Đã tạo migration `Initial` (`Migrations/20261024042825_Initial.cs`).
 - Bộ seeder dev `DevDataSeeder` idempotent, transactional (tạo 2 CLB mẫu: "CLB Cầu Lông Ba Đình", "CLB Cầu Lông Cầu Giấy" cùng các sân) khi chạy ở môi trường `Development`.
 - Đăng ký, đăng nhập, refresh token và đăng xuất bằng ASP.NET Core Identity + JWT (xem `plan/adr/ADR-001-xac-thuc.md`).
+- Người dùng đã đăng nhập tạo được CLB và trở thành chủ sân của CLB đó.
 - Chưa có quản lý sân theo quyền, endpoint ghi booking, Angular hoặc mobile. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ. Chỉ mở API ghi khi tenant authorization và constraint chống lịch chồng nhau được kiểm chứng.
 
 ## Hướng dẫn chạy Local trên Windows
@@ -84,6 +85,7 @@ Invoke-RestMethod http://localhost:5209/api/me -Headers @{ Authorization = "Bear
 | `POST /api/auth/refresh` | Đổi refresh token lấy cặp token mới; mỗi token chỉ dùng một lần |
 | `POST /api/auth/logout` | Thu hồi refresh token của lần đăng nhập đó |
 | `GET /api/me` | Thông tin người dùng và các CLB họ quản lý |
+| `POST /api/clubs` | Tạo CLB (`name`, `slug`, `timeZoneId`), người gọi thành chủ sân |
 
 Ngoài môi trường `Development`, bắt buộc đặt biến môi trường `Jwt__SigningKey` (tối thiểu 32 byte), nếu thiếu API sẽ không khởi động.
 
