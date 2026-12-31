@@ -1,5 +1,6 @@
 using CourtHub.Api.Auth;
 using CourtHub.Api.Clubs;
+using CourtHub.Api.Courts;
 using CourtHub.Api.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -53,6 +54,7 @@ app.MapGet("/api/clubs/{clubId:guid}/courts",
 
 app.MapAuthEndpoints();
 app.MapClubEndpoints();
+app.MapCourtManagementEndpoints();
 
 app.Run();
 

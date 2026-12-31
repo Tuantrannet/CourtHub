@@ -11,7 +11,8 @@ Backend .NET 8 có entity, EF Core/Npgsql và API đọc. Đã hoàn thiện:
 - Bộ seeder dev `DevDataSeeder` idempotent, transactional (tạo 2 CLB mẫu: "CLB Cầu Lông Ba Đình", "CLB Cầu Lông Cầu Giấy" cùng các sân) khi chạy ở môi trường `Development`.
 - Đăng ký, đăng nhập, refresh token và đăng xuất bằng ASP.NET Core Identity + JWT (xem `plan/adr/ADR-001-xac-thuc.md`).
 - Người dùng đã đăng nhập tạo được CLB và trở thành chủ sân của CLB đó.
-- Chưa có quản lý sân theo quyền, endpoint ghi booking, Angular hoặc mobile. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ. Chỉ mở API ghi khi tenant authorization và constraint chống lịch chồng nhau được kiểm chứng.
+- Chủ sân thêm/sửa/ngừng/xóa sân của CLB mình; nhân viên chỉ xem. Quyền được kiểm tra ở backend theo từng CLB.
+- Chưa có endpoint quản lý nhân viên, endpoint ghi booking, Angular hoặc mobile. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ. Chỉ mở API ghi khi tenant authorization và constraint chống lịch chồng nhau được kiểm chứng.
 
 ## Hướng dẫn chạy Local trên Windows
 
@@ -86,6 +87,13 @@ Invoke-RestMethod http://localhost:5209/api/me -Headers @{ Authorization = "Bear
 | `POST /api/auth/logout` | Thu hồi refresh token của lần đăng nhập đó |
 | `GET /api/me` | Thông tin người dùng và các CLB họ quản lý |
 | `POST /api/clubs` | Tạo CLB (`name`, `slug`, `timeZoneId`), người gọi thành chủ sân |
+| `GET /api/clubs/{clubId}/manage/courts` | Danh sách sân, gồm cả sân đã ngừng (chủ sân, nhân viên) |
+| `GET /api/clubs/{clubId}/manage/courts/{courtId}` | Chi tiết một sân (chủ sân, nhân viên) |
+| `POST /api/clubs/{clubId}/manage/courts` | Thêm sân: `name` (chủ sân) |
+| `PUT /api/clubs/{clubId}/manage/courts/{courtId}` | Sửa sân: `name`, `isActive` (chủ sân) |
+| `DELETE /api/clubs/{clubId}/manage/courts/{courtId}` | Xóa sân chưa có đơn đặt (chủ sân) |
+
+Mã lỗi khi quản lý sân: `401` chưa đăng nhập, `403` không có quyền ở CLB đó, `404` sân không thuộc CLB, `409` trùng tên hoặc sân đã có đơn đặt.
 
 Ngoài môi trường `Development`, bắt buộc đặt biến môi trường `Jwt__SigningKey` (tối thiểu 32 byte), nếu thiếu API sẽ không khởi động.
 

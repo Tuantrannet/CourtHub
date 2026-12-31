@@ -1,6 +1,7 @@
 using CourtHub.Api.Data;
 using CourtHub.Api.Domain;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -46,6 +47,11 @@ public static class AuthSetup
                     ClockSkew = TimeSpan.FromSeconds(30)
                 };
             });
-        builder.Services.AddAuthorization();
+        builder.Services.AddScoped<IAuthorizationHandler, ClubRoleHandler>();
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy(ClubPolicies.Member, p => p.RequireAuthenticatedUser()
+                .AddRequirements(new ClubRoleRequirement(ClubRole.Owner, ClubRole.Staff)))
+            .AddPolicy(ClubPolicies.Owner, p => p.RequireAuthenticatedUser()
+                .AddRequirements(new ClubRoleRequirement(ClubRole.Owner)));
     }
 }
