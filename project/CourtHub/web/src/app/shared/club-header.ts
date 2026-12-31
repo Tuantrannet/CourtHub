@@ -23,6 +23,12 @@ import { AuthService } from '../core/auth.service';
         ariaCurrentWhenActive="page"
         >Đơn đặt</a
       >
+      <a
+        [routerLink]="['/clubs', clubId(), 'schedule']"
+        routerLinkActive="current"
+        ariaCurrentWhenActive="page"
+        >Giờ mở cửa và giá</a
+      >
     </nav>
   `,
 })

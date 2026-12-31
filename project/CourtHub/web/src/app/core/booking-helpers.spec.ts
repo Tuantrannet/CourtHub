@@ -1,4 +1,5 @@
 import { Slot } from './models';
+import { DayDraft, findProblem, toDrafts, toSchedule } from './schedule';
 import { lengthsFrom, priceOf } from './slots';
 import { addDays, formatDay, formatRange, isDate, toClock, toMinutes, todayIn } from './time';
 
@@ -53,5 +54,46 @@ describe('slots', () => {
 
   it('adds up prices of different bands', () => {
     expect(priceOf(slots('....'), 1, 3)).toBe(160_000);
+  });
+});
+
+describe('schedule', () => {
+  const saved = {
+    days: [
+      {
+        day: 'Sunday',
+        opensAt: '06:00',
+        closesAt: '22:00',
+        prices: [
+          { from: '06:00', to: '17:00', pricePerHour: 80_000 },
+          { from: '17:00', to: '22:00', pricePerHour: 120_000 },
+        ],
+      },
+    ],
+  };
+
+  it('survives a round trip and treats missing days as closed', () => {
+    const days = toDrafts(saved);
+    expect(days.map((d) => d.open)).toEqual([false, false, false, false, false, false, true]);
+    expect(days[6].label).toBe('Chủ Nhật');
+    expect(toSchedule(days)).toEqual(saved);
+  });
+
+  it('moves the next price when a boundary moves, so there is never a gap', () => {
+    const days = toDrafts(saved);
+    days[6].bands[0].to = '18:00';
+    expect(toSchedule(days).days[0].prices.map((p) => [p.from, p.to])).toEqual([
+      ['06:00', '18:00'],
+      ['18:00', '22:00'],
+    ]);
+  });
+
+  it('reports wrong times and prices, but not on closed days', () => {
+    const day = (change: Partial<DayDraft>): DayDraft => ({ ...toDrafts(saved)[6], ...change });
+    expect(findProblem(day({}))).toBeNull();
+    expect(findProblem(day({ opensAt: '17:00' }))).toContain('giờ kết thúc');
+    for (const pricePerHour of [null, -1, 1.5, 100_000_001])
+      expect(findProblem(day({ bands: [{ to: '22:00', pricePerHour }] }))).toContain('giá');
+    expect(findProblem(day({ open: false, opensAt: '23:00' }))).toBeNull();
   });
 });

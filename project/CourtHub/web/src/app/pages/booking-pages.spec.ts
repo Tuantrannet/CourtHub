@@ -9,6 +9,7 @@ import { addDays, toClock, todayIn } from '../core/time';
 import { BookPage } from './book';
 import { ClubBookingsPage } from './club-bookings';
 import { MyBookingsPage } from './my-bookings';
+import { SchedulePage } from './schedule';
 
 const VN = 'Asia/Ho_Chi_Minh';
 const HOUR = 3_600_000;
@@ -246,5 +247,65 @@ describe('ClubBookingsPage', () => {
     await settle();
     expect(text()).toContain('đã hết hạn giữ chỗ hoặc đã bị hủy');
     expect(button('Xác nhận')).toBeUndefined();
+  });
+});
+
+describe('SchedulePage', () => {
+  const url = '/api/clubs/a/manage/schedule';
+  const prices = [{ from: '06:00', to: '22:00', pricePerHour: 80_000 }];
+  const saved = { days: [{ day: 'Monday', opensAt: '06:00', closesAt: '22:00', prices }] };
+
+  async function openSaved(role: ClubRole) {
+    open(SchedulePage, role, { clubId: 'a' });
+    server.expectOne(url).flush(saved);
+    await settle();
+  }
+
+  it('shows staff the prices without anything to change', async () => {
+    await openSaved('Staff');
+    expect(text()).toContain('80.000 đ/giờ');
+    expect(page().querySelectorAll('input, select, button')).toHaveLength(0);
+  });
+
+  it('copies a day to the week and saves everything at once', async () => {
+    await openSaved('Owner');
+    expect(button('Lưu cả tuần')!.disabled).toBe(true);
+    button('Thêm khung giá sau 22:00')!.click();
+    await settle();
+    button('Chép sang cả tuần')!.click();
+    await settle();
+    button('Lưu cả tuần')!.click();
+    const request = server.expectOne({ method: 'PUT', url });
+    expect(request.request.body.days).toHaveLength(7);
+    expect(request.request.body.days[6]).toEqual({
+      day: 'Sunday',
+      opensAt: '06:00',
+      closesAt: '23:00',
+      prices: [...prices, { from: '22:00', to: '23:00', pricePerHour: 80_000 }],
+    });
+    request.flush(request.request.body);
+    await settle();
+    expect(text()).toContain('Đã lưu.');
+  });
+
+  it('does not send a day without a price, and keeps edits when saving fails', async () => {
+    await openSaved('Owner');
+    const field = page().querySelector<HTMLInputElement>('input[type=number]')!;
+    const type = async (value: string) => {
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+      button('Lưu cả tuần')!.click();
+      await settle();
+    };
+    await type('');
+    server.expectNone({ method: 'PUT', url });
+    expect(text()).toContain('Thứ Hai: nhập giá');
+
+    await type('90000');
+    server.expectOne({ method: 'PUT', url }).flush(null, conflict);
+    await settle();
+    expect(text()).toContain('Có người khác vừa sửa');
+    expect(page().querySelector<HTMLInputElement>('input[type=number]')!.value).toBe('90000');
   });
 });

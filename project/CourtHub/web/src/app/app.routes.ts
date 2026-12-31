@@ -43,5 +43,11 @@ export const routes: Routes = [
     canActivate: [signedInGuard],
     loadComponent: () => import('./pages/club-bookings').then((m) => m.ClubBookingsPage),
   },
+  {
+    path: 'clubs/:clubId/schedule',
+    title: 'Giờ mở cửa và giá · CourtHub',
+    canActivate: [signedInGuard],
+    loadComponent: () => import('./pages/schedule').then((m) => m.SchedulePage),
+  },
   { path: '**', redirectTo: 'book' },
 ];
