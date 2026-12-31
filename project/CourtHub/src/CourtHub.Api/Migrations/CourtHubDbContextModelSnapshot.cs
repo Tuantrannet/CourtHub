@@ -218,6 +218,58 @@ namespace CourtHub.Api.Migrations
                     b.ToTable("Courts");
                 });
 
+            modelBuilder.Entity("CourtHub.Api.Domain.OpeningHours", b =>
+                {
+                    b.Property<Guid>("ClubId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Day")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
+                    b.Property<int>("ClosesAt")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OpensAt")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ClubId", "Day");
+
+                    b.ToTable("OpeningHours", t =>
+                        {
+                            t.HasCheckConstraint("CK_OpeningHours_Range", "0 <= \"OpensAt\" AND \"OpensAt\" < \"ClosesAt\" AND \"ClosesAt\" <= 1440");
+                        });
+                });
+
+            modelBuilder.Entity("CourtHub.Api.Domain.PricingRule", b =>
+                {
+                    b.Property<Guid>("ClubId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Day")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
+                    b.Property<int>("From")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PricePerHour")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<int>("To")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ClubId", "Day", "From");
+
+                    b.ToTable("PricingRules", t =>
+                        {
+                            t.HasCheckConstraint("CK_PricingRules_Price", "\"PricePerHour\" >= 0");
+
+                            t.HasCheckConstraint("CK_PricingRules_Range", "0 <= \"From\" AND \"From\" < \"To\" AND \"To\" <= 1440");
+                        });
+                });
+
             modelBuilder.Entity("CourtHub.Api.Domain.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -378,6 +430,26 @@ namespace CourtHub.Api.Migrations
                     b.Navigation("Club");
                 });
 
+            modelBuilder.Entity("CourtHub.Api.Domain.OpeningHours", b =>
+                {
+                    b.HasOne("CourtHub.Api.Domain.Club", "Club")
+                        .WithMany()
+                        .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Club");
+                });
+
+            modelBuilder.Entity("CourtHub.Api.Domain.PricingRule", b =>
+                {
+                    b.HasOne("CourtHub.Api.Domain.OpeningHours", null)
+                        .WithMany("Prices")
+                        .HasForeignKey("ClubId", "Day")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CourtHub.Api.Domain.RefreshToken", b =>
                 {
                     b.HasOne("CourtHub.Api.Domain.AppUser", "User")
@@ -419,6 +491,11 @@ namespace CourtHub.Api.Migrations
             modelBuilder.Entity("CourtHub.Api.Domain.Club", b =>
                 {
                     b.Navigation("Courts");
+                });
+
+            modelBuilder.Entity("CourtHub.Api.Domain.OpeningHours", b =>
+                {
+                    b.Navigation("Prices");
                 });
 #pragma warning restore 612, 618
         }

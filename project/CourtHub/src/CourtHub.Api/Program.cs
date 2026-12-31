@@ -2,6 +2,7 @@ using CourtHub.Api.Auth;
 using CourtHub.Api.Clubs;
 using CourtHub.Api.Courts;
 using CourtHub.Api.Data;
+using CourtHub.Api.Scheduling;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -57,6 +58,7 @@ app.MapWebAuthEndpoints();
 app.MapClubEndpoints();
 app.MapCourtManagementEndpoints();
 app.MapMemberManagementEndpoints();
+app.MapScheduleEndpoints();
 
 app.Run();
 

@@ -68,6 +68,13 @@ public static class DevDataSeeder
                     changed = true;
                 }
 
+                foreach (var clubId in new[] { ClubBaDinhId, ClubCauGiayId })
+                {
+                    if (await db.OpeningHours.AnyAsync(o => o.ClubId == clubId, ct)) continue;
+                    db.OpeningHours.AddRange(SampleWeek(clubId));
+                    changed = true;
+                }
+
                 if (changed)
                 {
                     await db.SaveChangesAsync(ct);
@@ -85,4 +92,21 @@ public static class DevDataSeeder
             logger.LogWarning(ex, "Failed to apply development seed data.");
         }
     }
+
+    // Every day 06:00-22:00; evenings and weekends cost more.
+    private static IEnumerable<OpeningHours> SampleWeek(Guid clubId) =>
+        Enum.GetValues<DayOfWeek>().Select(day => new OpeningHours
+        {
+            ClubId = clubId,
+            Day = day,
+            OpensAt = 6 * 60,
+            ClosesAt = 22 * 60,
+            Prices = (day is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                ? [new PricingRule { ClubId = clubId, Day = day, From = 6 * 60, To = 22 * 60, PricePerHour = 150_000 }]
+                :
+                [
+                    new PricingRule { ClubId = clubId, Day = day, From = 6 * 60, To = 17 * 60, PricePerHour = 80_000 },
+                    new PricingRule { ClubId = clubId, Day = day, From = 17 * 60, To = 22 * 60, PricePerHour = 120_000 }
+                ]
+        });
 }
