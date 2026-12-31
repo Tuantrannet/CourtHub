@@ -14,7 +14,8 @@ Backend .NET 8 có entity, EF Core/Npgsql và API đọc. Đã hoàn thiện:
 - Chủ sân thêm/sửa/ngừng/xóa sân của CLB mình; nhân viên chỉ xem. Quyền được kiểm tra ở backend theo từng CLB.
 - Chủ sân thêm và gỡ nhân viên của CLB mình.
 - Web Angular: đăng ký, đăng nhập, chọn và tạo CLB, quản lý sân; nhân viên chỉ xem.
-- Chưa có endpoint ghi booking, màn hình quản lý nhân viên hoặc mobile. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ. Chỉ mở API ghi khi tenant authorization và constraint chống lịch chồng nhau được kiểm chứng.
+- API đặt sân: giờ mở cửa và bảng giá theo thứ, xem lịch trống, giữ chỗ 15 phút, nhân viên xác nhận, hủy (quy tắc ở `plan/adr/ADR-002-dat-san.md`). PostgreSQL từ chối hai đơn chồng giờ bằng exclusion constraint.
+- Chưa có màn hình web cho lịch, đặt sân và quản lý nhân viên; chưa có mobile và thanh toán. Không dùng stored procedure; nghiệp vụ truy vấn/cập nhật bằng EF Core + LINQ.
 
 ## Hướng dẫn chạy Local trên Windows
 
@@ -98,8 +99,19 @@ Invoke-RestMethod http://localhost:5209/api/me -Headers @{ Authorization = "Bear
 | `GET /api/clubs/{clubId}/manage/members` | Danh sách chủ sân và nhân viên (chủ sân) |
 | `POST /api/clubs/{clubId}/manage/members` | Thêm nhân viên bằng `email` của tài khoản đã đăng ký (chủ sân) |
 | `DELETE /api/clubs/{clubId}/manage/members/{userId}` | Gỡ nhân viên; không gỡ được chủ sân (chủ sân) |
+| `GET /api/clubs/{clubId}/manage/schedule` | Giờ mở cửa và bảng giá cả tuần (chủ sân, nhân viên) |
+| `PUT /api/clubs/{clubId}/manage/schedule` | Thay toàn bộ giờ mở cửa và bảng giá; giá phải phủ kín giờ mở cửa (chủ sân) |
+| `GET /api/clubs/{clubId}/availability?date=yyyy-MM-dd` | Các ô 30 phút còn trống và giá, không cần đăng nhập |
+| `POST /api/bookings` | Giữ chỗ 15 phút: `courtId`, `startAt`, `endAt` (kèm múi giờ), `requestId` tùy chọn để gửi lại an toàn |
+| `POST /api/bookings/{bookingId}/cancel` | Người chơi hủy đơn của mình; đơn đã xác nhận phải hủy trước ít nhất 2 giờ |
+| `GET /api/me/bookings?page=1` | Đơn của người đang đăng nhập |
+| `GET /api/clubs/{clubId}/manage/bookings?date=yyyy-MM-dd` | Đơn trong một ngày của CLB (chủ sân, nhân viên) |
+| `POST /api/clubs/{clubId}/manage/bookings/{bookingId}/confirm` | Xác nhận đơn còn hạn giữ chỗ (chủ sân, nhân viên) |
+| `POST /api/clubs/{clubId}/manage/bookings/{bookingId}/cancel` | Hủy đơn chưa diễn ra (chủ sân, nhân viên) |
 
 Mã lỗi khi quản lý sân: `401` chưa đăng nhập, `403` không có quyền ở CLB đó, `404` sân không thuộc CLB, `409` trùng tên hoặc sân đã có đơn đặt.
+
+Mã lỗi khi đặt sân: `400` sai quy tắc (thời lượng, giờ mở cửa, thiếu múi giờ), `404` sân không tồn tại hoặc đơn không phải của mình, `409` giờ đó vừa có người đặt hoặc đơn không còn ở trạng thái cho phép.
 
 Ngoài môi trường `Development`, bắt buộc đặt biến môi trường `Jwt__SigningKey` (tối thiểu 32 byte), nếu thiếu API sẽ không khởi động.
 
