@@ -1,14 +1,29 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth.service';
 import { errorMessage } from './core/errors';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   template: `
     <header class="topbar">
-      <a routerLink="/clubs" class="brand">CourtHub</a>
+      <a routerLink="/" class="brand">CourtHub</a>
+      <nav aria-label="Chính">
+        <a routerLink="/book" routerLinkActive="current" ariaCurrentWhenActive="page">Đặt sân</a>
+        @if (auth.profile()) {
+          <a routerLink="/bookings" routerLinkActive="current" ariaCurrentWhenActive="page"
+            >Đơn của tôi</a
+          >
+          <a routerLink="/clubs" routerLinkActive="current" ariaCurrentWhenActive="page"
+            >Quản lý CLB</a
+          >
+        } @else {
+          <a routerLink="/login" routerLinkActive="current" ariaCurrentWhenActive="page"
+            >Đăng nhập</a
+          >
+        }
+      </nav>
       @if (auth.profile(); as profile) {
         <span class="who">{{ profile.email }}</span>
         <button type="button" class="quiet" (click)="logout()">Đăng xuất</button>

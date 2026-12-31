@@ -8,5 +8,7 @@ export const signedInGuard: CanActivateFn = (_route, state) =>
   inject(AuthService).profile() !== null ||
   inject(Router).createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 
-export const signedOutGuard: CanActivateFn = () =>
-  inject(AuthService).profile() === null || inject(Router).createUrlTree(['/clubs']);
+export const signedOutGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.profile() === null || inject(Router).createUrlTree([auth.homeUrl]);
+};

@@ -73,7 +73,7 @@ export class LoginPage {
       await (this.registering()
         ? this.auth.register(email, password)
         : this.auth.login(email, password));
-      await this.router.navigateByUrl(this.returnUrl() ?? '/clubs');
+      await this.router.navigateByUrl(this.returnUrl() ?? this.auth.homeUrl);
     } catch (error) {
       this.error.set(
         errorMessage(error, {

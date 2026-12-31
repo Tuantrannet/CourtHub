@@ -24,6 +24,11 @@ export class AuthService {
 
   readonly profile = this.currentProfile.asReadonly();
 
+  /** First page after signing in: people who run a club manage it, everyone else books. */
+  get homeUrl(): string {
+    return this.currentProfile()?.clubs.length ? '/clubs' : '/book';
+  }
+
   get accessToken(): string | null {
     return this.token;
   }
