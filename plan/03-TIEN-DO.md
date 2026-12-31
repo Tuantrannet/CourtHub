@@ -1,6 +1,6 @@
 # Nhật ký tiến độ CourtHub
 
-- Mốc hiện tại: **1 — SaaS/catalog**. Mốc 0 xong; M1.1, M1.2 và phần quản lý sân của M1.3 đã kiểm chứng.
+- Mốc hiện tại: **1 — SaaS/catalog**. Mốc 0 xong; M1.1, M1.2, M1.3 và các test cách ly của M1.5 đã kiểm chứng. Việc kế tiếp là M1.4 (Angular).
 - Đã thiết lập baseline Git cho toàn bộ workspace; cài đặt dotnet-ef 8.0.11 qua local tool manifest.
 - Đã rà soát entity, thiết lập rõ ràng DeleteBehavior (Restrict cho các thực thể chứa dữ liệu kinh doanh/lịch sử, Cascade dọn dẹp quan hệ thành viên khi xóa CLB), bảo đảm composite FK Court(ClubId, Id) <-> Booking(ClubId, CourtId) phục vụ tenant isolation.
 - Đã tạo migration `Initial` thành công bằng `dotnet tool run dotnet-ef`.
@@ -11,13 +11,14 @@
 - M1.1: chốt Identity + JWT + refresh token, vai trò theo CLB đọc từ database ([ADR-001](adr/ADR-001-xac-thuc.md)).
 - M1.2: đăng ký, đăng nhập, refresh (dùng một lần, phát hiện dùng lại), đăng xuất, `/api/me`, tạo CLB kèm quyền chủ sân trong một transaction.
 - M1.3 (sân): chủ sân thêm/sửa/ngừng/xóa sân, nhân viên chỉ xem. Policy `club-owner`/`club-member` tra `ClubMemberships` theo `clubId` trên route; mọi truy vấn sân lọc theo CLB.
-- Có 42 integration test chạy trên PostgreSQL thật; mỗi lớp test tự tạo database từ migration rồi xóa.
-- Chưa có: API quản lý nhân viên, exclusion constraint chống trùng lịch, Angular, Android, xác minh email, quên mật khẩu, giới hạn tần suất theo IP. Phương án Docker Compose chưa được thử.
+- M1.3 (nhân viên): chủ sân thêm nhân viên bằng email đã đăng ký và gỡ nhân viên; vai trò và CLB không lấy từ body; không gỡ được chủ sân.
+- Có 49 integration test chạy trên PostgreSQL thật; mỗi lớp test tự tạo database từ migration rồi xóa.
+- Chưa có: exclusion constraint chống trùng lịch, Angular, Android, xác minh email, quên mật khẩu, giới hạn tần suất theo IP. Phương án Docker Compose chưa được thử.
 
 ## Tiếp theo
 
-1. M1.3 (nhân viên): API để chủ sân thêm/gỡ nhân viên; test chủ CLB A không tạo được membership ở CLB B (yêu cầu của M1.5).
-2. M1.4: Angular đăng nhập, chọn CLB, quản lý sân.
+1. M1.4: Angular đăng nhập, chọn CLB, dashboard tối thiểu, danh sách/form sân; đủ trạng thái loading/empty/error và 401/403. Chốt nơi lưu token và bổ sung vào ADR-001.
+2. Gate M1: hai chủ sân đăng nhập cùng một bản web, mỗi người chỉ quản lý được CLB của mình. Sau đó mới sang M2.
 
 | Ngày | Lát cắt | Kiểm tra | Rủi ro/việc còn lại |
 | --- | --- | --- | --- |
@@ -28,3 +29,4 @@
 | 2026-12-31 | M0.1–M0.5: PostgreSQL thật, migration, seed | Cài PostgreSQL 16.16 qua winget; `dotnet build` 0 error 0 warning; `dotnet-ef database update` trên `courthub` và `courthub_verify`; `pg_dump -s` hai DB giống nhau; chạy API 2 lần, health/clubs/courts đều 200, số bản ghi không đổi. Đổi múi giờ seed sang IANA `Asia/Ho_Chi_Minh`; sửa đường dẫn trong README. | Không chạy hai lệnh `dotnet-ef` song song trên cùng project (tranh file trong `obj`). Kiểm tra mới làm thủ công, chưa có test tự động. |
 | 2027-01-01 | M1.1–M1.2: đăng nhập và tạo CLB | `dotnet test`: 30/30 đạt, gồm 10 đăng ký đồng thời cùng email, 10 refresh đồng thời cùng token, 5 người tạo cùng slug. Cố tình bỏ điều kiện dùng một lần của refresh token thì test báo lỗi. Migration `IdentityAndRefreshTokens` đã áp vào DB dev; thử register/login/tạo CLB/me bằng curl trên API chạy thật. | Access token còn hiệu lực tối đa 15 phút sau khi đăng xuất. Chưa có xác minh email và giới hạn tần suất theo IP. |
 | 2027-01-01 | M1.3: quản lý sân theo quyền | `dotnet test`: 42/42 đạt. Chủ CLB A gọi vào CLB B nhận 403, dùng ID sân của B qua đường dẫn của A nhận 404, dữ liệu B không đổi; gỡ membership có hiệu lực ngay với token cũ. Phá thử 3 kiểu trên bản sao (bỏ lọc ClubId, bỏ kiểm tra CLB, cho nhân viên quyền chủ) đều bị test phát hiện. | Tên sân phân biệt hoa thường ("Sân 1" khác "sân 1"). Ngừng một sân chưa xử lý đơn sắp tới; chốt ở M2. |
+| 2027-01-01 | M1.3, M1.5: quản lý nhân viên | `dotnet test`: 49/49 đạt. Chủ CLB A không xem, thêm hay gỡ được thành viên CLB B; gửi `role=Owner` hoặc `clubId` khác trong body không có tác dụng; 5 lần thêm đồng thời chỉ tạo một membership. Phá thử 3 kiểu trên bản sao (cho nhân viên quản lý thành viên, bỏ lọc CLB khi gỡ, cho gỡ chủ sân) đều bị test phát hiện. | Thêm nhân viên chưa cần người đó đồng ý. Chưa chuyển được quyền chủ sân cho người khác. |
