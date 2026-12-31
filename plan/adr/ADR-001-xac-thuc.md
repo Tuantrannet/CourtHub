@@ -23,6 +23,7 @@ Web Angular và app Android cùng gọi một API. Cần biết người gọi l
 4. **Refresh token** là chuỗi ngẫu nhiên, sống 14 ngày, database chỉ lưu bản băm SHA-256. Mỗi token dùng một lần rồi đổi token mới (rotation).
 5. Refresh token đã dùng mà xuất hiện lại thì coi như bị lộ: thu hồi mọi token của lần đăng nhập đó.
 6. Khóa ký nằm ở cấu hình `Jwt:SigningKey`, không nằm trong Git. Riêng môi trường Development, nếu thiếu khóa thì API tự sinh khóa tạm khi khởi động.
+7. **Web (bổ sung ở M1.4):** access token chỉ nằm trong bộ nhớ của trang; refresh token nằm trong cookie `HttpOnly`, `Secure`, `SameSite=Strict`, chỉ gửi tới `/api/auth/web`. Không dùng `localStorage`, vì script chạy được trong trang là đọc được token. App Android dùng `/api/auth/*` và nhận refresh token trong body.
 
 ## Hệ quả
 
@@ -32,4 +33,6 @@ Web Angular và app Android cùng gọi một API. Cần biết người gọi l
 - Dùng khóa tạm ở Development thì khởi động lại API là access token cũ hết hiệu lực.
 - Đăng ký trả lỗi khi email đã tồn tại, nên người ngoài có thể dò email. Chấp nhận ở MVP; xử lý khi có xác minh email.
 - Chưa có xác minh email, quên mật khẩu và giới hạn tần suất theo IP. Phải bổ sung trước khi mở công khai (M4).
-- Nơi Angular lưu token sẽ chốt ở M1.4.
+- Web và API phải cùng site: lúc dev dùng proxy của Angular, khi deploy dùng chung domain qua reverse proxy. Nhờ vậy không cần mở CORS.
+- Tải lại trang là mất access token, nên web gọi refresh khi khởi động. Nhiều tab dùng chung cookie nên phải lần lượt refresh (Web Locks), nếu không sẽ bị coi là dùng lại token.
+- Cookie `HttpOnly` không chống được XSS hoàn toàn: script độc vẫn gọi được API khi trang đang mở, nhưng không mang refresh token đi nơi khác được.

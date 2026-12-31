@@ -13,12 +13,6 @@ public sealed record RefreshRequest(string? RefreshToken);
 public static class AuthEndpoints
 {
     private const int MaxEmailLength = 254;
-    private const int MaxPasswordLength = 128;
-
-    // Verified against when the email is unknown, so response time does not reveal which emails exist.
-    private static readonly AppUser DummyUser = new();
-    private static readonly string DummyHash =
-        new PasswordHasher<AppUser>().HashPassword(DummyUser, Guid.NewGuid().ToString());
 
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
@@ -37,8 +31,8 @@ public static class AuthEndpoints
         var errors = new Dictionary<string, string[]>();
         if (email.Length > MaxEmailLength || !new EmailAddressAttribute().IsValid(email))
             errors["email"] = ["Email is not valid."];
-        if (password.Length > MaxPasswordLength)
-            errors["password"] = [$"Password must be at most {MaxPasswordLength} characters."];
+        if (password.Length > PasswordLogin.MaxPasswordLength)
+            errors["password"] = [$"Password must be at most {PasswordLogin.MaxPasswordLength} characters."];
         if (errors.Count > 0) return Results.ValidationProblem(errors);
 
         var user = new AppUser { Id = Guid.NewGuid(), UserName = email, Email = email };
@@ -65,25 +59,10 @@ public static class AuthEndpoints
     }
 
     private static async Task<IResult> LoginAsync(
-        Credentials request, UserManager<AppUser> users, SignInManager<AppUser> signIn,
-        IPasswordHasher<AppUser> hasher, TokenService tokens, CancellationToken ct)
+        Credentials request, PasswordLogin login, TokenService tokens, CancellationToken ct)
     {
-        var password = request.Password ?? "";
-        if (string.IsNullOrWhiteSpace(request.Email) || password.Length is 0 or > MaxPasswordLength)
-            return InvalidCredentials();
-
-        var user = await users.FindByEmailAsync(request.Email.Trim());
-        if (user is null)
-        {
-            hasher.VerifyHashedPassword(DummyUser, DummyHash, password);
-            return InvalidCredentials();
-        }
-
-        // Wrong password and locked account get the same answer on purpose.
-        var result = await signIn.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
-        return result.Succeeded
-            ? Results.Ok(await tokens.StartSessionAsync(user.Id, ct))
-            : InvalidCredentials();
+        var user = await login.VerifyAsync(request);
+        return user is null ? InvalidCredentials() : Results.Ok(await tokens.StartSessionAsync(user.Id, ct));
     }
 
     private static async Task<IResult> RefreshAsync(RefreshRequest request, TokenService tokens, CancellationToken ct)
@@ -92,7 +71,7 @@ public static class AuthEndpoints
             ? null
             : await tokens.RefreshAsync(request.RefreshToken, ct);
         return response is null
-            ? Results.Problem("Refresh token is invalid or expired.", statusCode: StatusCodes.Status401Unauthorized)
+            ? InvalidRefreshToken()
             : Results.Ok(response);
     }
 
@@ -119,8 +98,11 @@ public static class AuthEndpoints
         return Results.Ok(new { user.Id, user.Email, Clubs = clubs });
     }
 
-    private static IResult InvalidCredentials() =>
+    internal static IResult InvalidCredentials() =>
         Results.Problem("Email or password is incorrect.", statusCode: StatusCodes.Status401Unauthorized);
+
+    internal static IResult InvalidRefreshToken() =>
+        Results.Problem("Refresh token is invalid or expired.", statusCode: StatusCodes.Status401Unauthorized);
 
     private static IResult EmailTaken() =>
         Results.Problem("This email is already registered.", statusCode: StatusCodes.Status409Conflict);

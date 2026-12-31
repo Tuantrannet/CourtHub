@@ -53,6 +53,7 @@ app.MapGet("/api/clubs/{clubId:guid}/courts",
             .ToListAsync(ct));
 
 app.MapAuthEndpoints();
+app.MapWebAuthEndpoints();
 app.MapClubEndpoints();
 app.MapCourtManagementEndpoints();
 app.MapMemberManagementEndpoints();

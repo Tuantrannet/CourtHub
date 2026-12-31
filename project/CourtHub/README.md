@@ -86,6 +86,7 @@ Invoke-RestMethod http://localhost:5209/api/me -Headers @{ Authorization = "Bear
 | `POST /api/auth/login` | Trả access token (15 phút) và refresh token (14 ngày) |
 | `POST /api/auth/refresh` | Đổi refresh token lấy cặp token mới; mỗi token chỉ dùng một lần |
 | `POST /api/auth/logout` | Thu hồi refresh token của lần đăng nhập đó |
+| `POST /api/auth/web/login`, `/refresh`, `/logout` | Bản dành cho web: refresh token nằm trong cookie `HttpOnly` thay vì trong body |
 | `GET /api/me` | Thông tin người dùng và các CLB họ quản lý |
 | `POST /api/clubs` | Tạo CLB (`name`, `slug`, `timeZoneId`), người gọi thành chủ sân |
 | `GET /api/clubs/{clubId}/manage/courts` | Danh sách sân, gồm cả sân đã ngừng (chủ sân, nhân viên) |

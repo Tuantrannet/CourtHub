@@ -15,6 +15,7 @@ public static class AuthSetup
         var jwt = JwtSettings.Load(builder.Configuration, builder.Environment);
         builder.Services.AddSingleton(jwt);
         builder.Services.AddScoped<TokenService>();
+        builder.Services.AddScoped<PasswordLogin>();
 
         builder.Services.AddIdentityCore<AppUser>(options =>
             {
